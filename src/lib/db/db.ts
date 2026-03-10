@@ -1,12 +1,12 @@
-import { drizzle } from 'drizzle-orm/node-postgres'
-import { Pool } from 'pg'
+import { drizzle } from 'drizzle-orm/libsql'
+import { createClient } from '@libsql/client'
 
 import * as schema from './schema'
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+const client = createClient({
+  url: 'file:sqlite.db',
 })
 
-export const db = drizzle(pool, {
+export const db = drizzle(client, {
   schema,
 })

@@ -1,6 +1,8 @@
+'use client'
+
 import { PencilIcon, Play, Trash } from 'lucide-react'
 import Link from 'next/link'
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 
 import type { TTest } from '@/app/suite/[suiteId]/test/[testId]/loader'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -11,6 +13,7 @@ import { RunStatusIcon } from '../shared/RunStatusIcon'
 import { SectionHeader } from '../shared/SectionHeader'
 import { formatDate } from '../shared/utils'
 import { Button } from '../ui/button'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select'
 
 export function TestDetails({
   test,
@@ -22,6 +25,13 @@ export function TestDetails({
   deleteTest: (formData: FormData) => Promise<void>
 }) {
   const poll = useMemo(() => test.runs.some((run) => run.status === 'pending'), [test.runs])
+  const [_headless, _setHeadless] = useState<boolean>(true)
+
+  const handleRunTest = useMemo(() => {
+    const formData = new FormData()
+    formData.append('headless', String(_headless))
+    return runTest.bind(null, formData)
+  }, [_headless, runTest])
 
   return (
     <Fragment>
@@ -97,12 +107,26 @@ export function TestDetails({
           <SectionHeader
             title="Runs"
             actions={[
-              <form action={runTest} key="run-test-form">
-                <Button>
-                  <Play className="w-4 h-4" />
-                  Run Test
-                </Button>
-              </form>,
+              <div key="run-test-controls" className="flex items-center gap-2">
+                <Select value={_headless ? 'headless' : 'visible'} onValueChange={(v) => _setHeadless(v === 'headless')}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Browser Mode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Browser Mode</SelectLabel>
+                      <SelectItem value="headless">Headless (Default)</SelectItem>
+                      <SelectItem value="visible">Visible</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <form action={handleRunTest}>
+                  <Button>
+                    <Play className="w-4 h-4" />
+                    Run Test
+                  </Button>
+                </form>
+              </div>,
             ]}
           />
 

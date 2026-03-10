@@ -1,7 +1,6 @@
-import { CheckCircle, Loader2, XCircle } from 'lucide-react'
+import { CheckCircle, Loader2, XCircle, Pause, Ban } from 'lucide-react'
 
 import type * as schema from '@/lib/db/schema'
-import { ExhaustiveSwitchCheck } from '@/lib/types'
 
 /**
  * Renders a generic badge for a run status.
@@ -13,10 +12,14 @@ export function RunStatusIcon({ status }: { status: schema.TRunStatus }) {
     case 'failed':
       return <XCircle className="w-4 h-4 text-red-500" />
     case 'pending':
-      return <Loader2 className="w-4 h-4 text-gray-500 animate-spin" />
+      return <Loader2 className="w-4 h-4 text-gray-500" />
     case 'running':
-      return <Loader2 className="w-4 h-4 text-gray-500 animate-spin" />
+      return <Loader2 className="w-4 h-4 text-blue-500 animate-spin" />
+    case 'paused':
+      return <Pause className="w-4 h-4 text-yellow-500" />
+    case 'cancelled':
+      return <Ban className="w-4 h-4 text-gray-400" />
     default:
-      throw new ExhaustiveSwitchCheck(status)
+      return <XCircle className="w-4 h-4 text-gray-500" />
   }
 }

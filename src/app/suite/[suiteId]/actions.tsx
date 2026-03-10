@@ -11,8 +11,9 @@ import { inngest } from '@/lib/inngest/client'
 import { resend } from '@/lib/resend/client'
 import { SuiteNotificationsSetupEmail } from '@/lib/resend/emails/SuiteNotificationsSetupEmail'
 
-export async function runSuiteAction(suiteId: number, _: FormData) {
+export async function runSuiteAction(suiteId: number, formData: FormData) {
   // NOTE: First we create a new suite run and all related test runs.
+  const headless = formData.get('headless') !== 'false'
 
   const suiteRunId = await db.transaction(async (tx) => {
     const suite = await db.query.suite.findFirst({
@@ -50,6 +51,7 @@ export async function runSuiteAction(suiteId: number, _: FormData) {
           testId: test.id,
           suiteRunId: newSuiteRun.id,
           status: 'pending',
+          headless: headless,
         })
         .returning()
 

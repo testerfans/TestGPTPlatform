@@ -9,6 +9,7 @@ services:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/qa-use
       - INNGEST_DEV=1
       - INNGEST_BASE_URL=http://inngest:8288
+      - PYTHON_SERVICE_URL=http://browser-service:8000
     ports:
       - '3000:3000'
     depends_on:
@@ -16,8 +17,28 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+      browser-service:
+        condition: service_started
     networks:
       - qause-network
+
+  browser-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    env_file:
+      - .env
+    environment:
+      - BROWSER_HEADLESS=true
+      - PORT=8000
+    ports:
+      - '8000:8000'
+    networks:
+      - qause-network
+    # Required for Playwright browsers
+    cap_add:
+      - SYS_ADMIN
+    shm_size: '2gb'
 
   inngest:
     image: inngest/inngest

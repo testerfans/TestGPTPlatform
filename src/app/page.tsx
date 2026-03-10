@@ -30,7 +30,10 @@ export default async function Page() {
       <PageHeader
         title="All Suites"
         subtitle="QA Use"
-        actions={[{ link: 'https://github.com/browser-use/qa-use', label: 'Star on GitHub' }]}
+        actions={[
+          { link: '/tasks', label: 'Task Management' },
+          { link: 'https://github.com/browser-use/qa-use', label: 'Star on GitHub' },
+        ]}
       />
       {/* Header */}
 

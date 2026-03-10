@@ -44,6 +44,7 @@ export function SuiteDetails({
   duplicateTest: (testId: number, formData: FormData) => Promise<void>
 }) {
   const [_cadence, _setCadence] = useState<'hourly' | 'daily' | null>(suite.cronCadence)
+  const [_headless, _setHeadless] = useState<boolean>(true)
 
   const cadence = useMemo(() => {
     if (_cadence == null) {
@@ -70,6 +71,12 @@ export function SuiteDetails({
   }, [])
 
   const handleChangeCadence = useMemo(() => setCronCadence.bind(null, _cadence), [_cadence, setCronCadence])
+
+  const handleRunSuite = useMemo(() => {
+    const formData = new FormData()
+    formData.append('headless', String(_headless))
+    return runSuite.bind(null, formData)
+  }, [_headless, runSuite])
 
   return (
     <Fragment>
@@ -99,13 +106,26 @@ export function SuiteDetails({
           <SectionHeader
             title="History"
             actions={[
-              <form key="run-suite-form" action={runSuite}>
-                <Button type="submit" variant="outline">
-                  <Play className="size-4" />
-                  Run Suite
-                </Button>
-                ,
-              </form>,
+              <div key="run-suite-controls" className="flex items-center gap-2">
+                <Select value={_headless ? 'headless' : 'visible'} onValueChange={(v) => _setHeadless(v === 'headless')}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Browser Mode" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectLabel>Browser Mode</SelectLabel>
+                      <SelectItem value="headless">Headless (Default)</SelectItem>
+                      <SelectItem value="visible">Visible</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <form action={handleRunSuite}>
+                  <Button type="submit" variant="outline">
+                    <Play className="size-4" />
+                    Run Suite
+                  </Button>
+                </form>
+              </div>,
             ]}
           />
           <HistoryTab suite={suite} />

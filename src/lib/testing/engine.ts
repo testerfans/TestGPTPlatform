@@ -74,6 +74,14 @@ export type TestSuiteDefinition = {
   tests: TestDefinition[]
 }
 
+/**
+ * Check if a step is an exploratory testing step.
+ */
+function isExploratoryStep(description: string): boolean {
+  const keywords = ['探索', 'explor', '自由测试', '随机测试', '探索性测试']
+  return keywords.some(keyword => description.toLowerCase().includes(keyword))
+}
+
 export const SYSTEM_PROMPT = `
 You are a testing agent that validates whether an application works as expected.
 
@@ -91,6 +99,15 @@ You'll be given a task description, steps, and success criteria. You need to
 - Do not search for potential fixes or workarounds.
 - Keep explicit track (e.g. in a list) of the steps you have performed in your actions.
 
+# Exploratory Testing Steps
+
+Some steps may be marked as "exploratory testing" or "探索性测试". For these steps:
+- Freely explore the application to discover potential issues
+- Test various features, inputs, and edge cases
+- Try different user flows and interactions
+- Look for unexpected behaviors, errors, or UI issues
+- Document any issues found during exploration
+- Continue exploring until you have reasonably covered the main functionality
 
 # Success and Failure Criteria for Steps
 
@@ -209,7 +226,11 @@ function stringifyTest(test: TestDefinition) {
   return `
 <test>
   <steps>
-    ${test.steps.map((step) => `<step id="${step.id}" label="${step.label}">${step.description}</step>`).join('\n')}
+    ${test.steps.map((step) => {
+      const isExploratory = isExploratoryStep(step.description)
+      const note = isExploratory ? ' [EXPLORATORY TESTING - Freely explore the application]' : ''
+      return `<step id="${step.id}" label="${step.label}">${step.description}${note}</step>`
+    }).join('\n')}
   </steps>
   <evaluation>${test.evaluation}</evaluation>
 </test>

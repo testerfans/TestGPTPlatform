@@ -7,10 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:types": "tsc --noEmit",
-    "openapi:gen": "openapi-typescript https://api.browser-use.com/openapi.json -o ./src/lib/api/v1.d.ts"
+    "test:types": "tsc --noEmit"
   },
   "dependencies": {
+    "@libsql/client": "^0.17.0",
     "@radix-ui/react-dialog": "1.1.14",
     "@radix-ui/react-select": "2.2.5",
     "@radix-ui/react-slot": "1.2.3",
@@ -24,7 +24,6 @@
     "luxon": "3.7.1",
     "next": "15.4.2",
     "openai": "5.10.2",
-    "openapi-fetch": "0.14.0",
     "pg": "8.16.3",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -47,7 +46,6 @@
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "5.2.0",
     "eslint-plugin-simple-import-sort": "12.1.1",
-    "openapi-typescript": "7.8.0",
     "prettier": "3.6.2",
     "tailwindcss": "^4",
     "tsx": "4.20.3",

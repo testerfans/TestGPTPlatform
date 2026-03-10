@@ -1,5 +1,4 @@
 import type * as schema from '@/lib/db/schema'
-import { ExhaustiveSwitchCheck } from '@/lib/types'
 
 /**
  * Renders a generic badge for a run status.
@@ -16,7 +15,11 @@ export function RunStatusBadge({ status }: { status: schema.TRunStatus }) {
       return <div className={`px-2 py-1 w-min rounded-full text-xs font-medium bg-gray-100 text-gray-800`}>Pending</div>
     case 'running':
       return <div className={`px-2 py-1 w-min rounded-full text-xs font-medium bg-blue-100 text-blue-800`}>Running</div>
+    case 'paused':
+      return <div className={`px-2 py-1 w-min rounded-full text-xs font-medium bg-yellow-100 text-yellow-800`}>Paused</div>
+    case 'cancelled':
+      return <div className={`px-2 py-1 w-min rounded-full text-xs font-medium bg-gray-100 text-gray-600`}>Cancelled</div>
     default:
-      throw new ExhaustiveSwitchCheck(status)
+      return <div className={`px-2 py-1 w-min rounded-full text-xs font-medium bg-gray-100 text-gray-800`}>{status}</div>
   }
 }

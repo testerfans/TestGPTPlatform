@@ -7,7 +7,7 @@ import * as schema from '../db/schema'
 import { resend } from '../resend/client'
 import { SuiteFailedEmail } from '../resend/emails/SuiteFailedEmail'
 import type { TestDefinition } from '../testing/engine'
-import { getTaskPrompt, getTaskResponse, RESPONSE_JSON_SCHEMA } from '../testing/engine'
+import { getTaskPrompt, getTaskResponse } from '../testing/engine'
 import { ExhaustiveSwitchCheck } from '../types'
 import { inngest } from './client'
 
@@ -50,11 +50,17 @@ export const runTest = inngest.createFunction(
   async ({ step, event }) => {
     const testRunId = event.data.testRunId
 
-    await step.run(`start-test-run-${testRunId}`, _startTestRun, { testRunId })
+    await step.run(`start-test-run-${testRunId}`, async () => {
+      return _startTestRun({ testRunId })
+    })
 
-    await step.run(`complete-test-run-${testRunId}`, _pollTaskUntilFinished, { testRunId })
+    await step.run(`complete-test-run-${testRunId}`, async () => {
+      return _pollTaskUntilFinished({ testRunId })
+    })
 
-    await step.run(`finalize-test-run`, _finalizeTestRun, { testRunId })
+    await step.run(`finalize-test-run`, async () => {
+      return _finalizeTestRun({ testRunId })
+    })
   },
 )
 
@@ -87,16 +93,28 @@ export const runTestSuite = inngest.createFunction(
     })
 
     await Promise.all(
-      testRunIds.map((testRunId) => step.run(`start-test-run-${testRunId}`, _startTestRun, { testRunId })),
+      testRunIds.map((testRunId) =>
+        step.run(`start-test-run-${testRunId}`, async () => {
+          return _startTestRun({ testRunId })
+        }),
+      ),
     )
 
     await Promise.all(
-      testRunIds.map((testRunId) => step.run(`complete-test-run-${testRunId}`, _pollTaskUntilFinished, { testRunId })),
+      testRunIds.map((testRunId) =>
+        step.run(`complete-test-run-${testRunId}`, async () => {
+          return _pollTaskUntilFinished({ testRunId })
+        }),
+      ),
     )
 
-    await step.run(`finalize-suite-run`, _finalizeSuiteRun, { suiteId: event.data.suiteRunId, testRunIds })
+    await step.run(`finalize-suite-run`, async () => {
+      return _finalizeSuiteRun({ suiteId: event.data.suiteRunId, testRunIds })
+    })
 
-    await step.run(`send-suite-notification`, _sendSuiteNotification, { suiteRunId: event.data.suiteRunId })
+    await step.run(`send-suite-notification`, async () => {
+      return _sendSuiteNotification({ suiteRunId: event.data.suiteRunId })
+    })
   },
 )
 
@@ -136,26 +154,23 @@ async function _startTestRun({ testRunId }: { testRunId: number }): Promise<numb
     })),
   }
 
-  // Start browser task
-  const buTaskResponse = await client.POST('/api/v1/run-task', {
-    body: {
-      highlight_elements: false,
-      enable_public_share: true,
-      save_browser_data: false,
-      task: getTaskPrompt(definition),
-      //
-      // NOTE: Choose between o4-mini and o3. o3 is more expensive but more accurate.
-      // llm_model: 'o4-mini',
-      llm_model: 'o3',
-      //
-      use_adblock: true,
-      use_proxy: true,
-      max_agent_steps: 10,
-      structured_output_json: JSON.stringify(RESPONSE_JSON_SCHEMA),
-    },
+  // Start browser task using local Python service
+  // Default to Qwen as LLM provider (priority 1)
+  console.log('[DEBUG] Starting browser task with definition:', JSON.stringify(definition, null, 2))
+  
+  const buTaskResponse = await client.runTask({
+    task: getTaskPrompt(definition),
+    max_agent_steps: 10,
+    use_adblock: true,
+    save_browser_data: false,
+    llm_provider: 'qwen',
+    headless: dbTestRun.headless,
   })
 
+  console.log('[DEBUG] Browser task response:', JSON.stringify(buTaskResponse, null, 2))
+
   if (!buTaskResponse.data) {
+    console.error('[ERROR] Failed to start browser task. Error:', JSON.stringify(buTaskResponse.error, null, 2))
     throw new RetryAfterError('Failed to start browser task', 1_000, {
       cause: new Error(JSON.stringify(buTaskResponse.error)),
     })
@@ -182,7 +197,7 @@ async function _startTestRun({ testRunId }: { testRunId: number }): Promise<numb
 }
 
 /**
- * Polls the Browser Use API until the task is finished.
+ * Polls the local browser-use service until the task is finished.
  */
 async function _pollTaskUntilFinished({ testRunId }: { testRunId: number }) {
   while (true) {
@@ -201,17 +216,17 @@ async function _pollTaskUntilFinished({ testRunId }: { testRunId: number }) {
       throw new NonRetriableError(`Test run not started: ${testRunId}`)
     }
 
-    const buTaskResponse = await client.GET('/api/v1/task/{task_id}', {
-      params: { path: { task_id: dbTestRun.browserUseId } },
-    })
+    const buTaskResponse = await client.getTask(dbTestRun.browserUseId)
 
     if (buTaskResponse.error || !buTaskResponse.data) {
       throw new RetryAfterError('Failed to get task status, retrying...', 1_000)
     }
 
-    switch (buTaskResponse.data.status) {
+    const taskData = buTaskResponse.data
+
+    switch (taskData.status) {
       case 'finished': {
-        const taskResult = getTaskResponse(buTaskResponse.data.output)
+        const taskResult = getTaskResponse(taskData.output)
 
         if (taskResult.status === 'pass') {
           await db.transaction(async (tx) => {
@@ -221,8 +236,11 @@ async function _pollTaskUntilFinished({ testRunId }: { testRunId: number }) {
                 finishedAt: new Date(),
                 status: 'passed',
                 error: null,
-                publicShareUrl: buTaskResponse.data.public_share_url,
-                liveUrl: buTaskResponse.data.live_url,
+                publicShareUrl: taskData.public_share_url,
+                liveUrl: taskData.live_url,
+                screenshots: taskData.screenshots && taskData.screenshots.length > 0 
+                  ? JSON.stringify(taskData.screenshots) 
+                  : null,
               })
               .where(eq(schema.testRun.id, dbTestRun.id))
 
@@ -244,8 +262,11 @@ async function _pollTaskUntilFinished({ testRunId }: { testRunId: number }) {
                 finishedAt: new Date(),
                 status: 'failed',
                 error: taskResult.error,
-                publicShareUrl: buTaskResponse.data.public_share_url,
-                liveUrl: buTaskResponse.data.live_url,
+                publicShareUrl: taskData.public_share_url,
+                liveUrl: taskData.live_url,
+                screenshots: taskData.screenshots && taskData.screenshots.length > 0 
+                  ? JSON.stringify(taskData.screenshots) 
+                  : null,
               })
               .where(eq(schema.testRun.id, dbTestRun.id))
 
@@ -264,17 +285,17 @@ async function _pollTaskUntilFinished({ testRunId }: { testRunId: number }) {
           })
         }
 
-        return { ok: true, data: buTaskResponse.data.output }
+        return { ok: true, data: taskData.output }
       }
 
       case 'running':
       case 'created': {
-        if (buTaskResponse.data.live_url) {
+        if (taskData.live_url) {
           await db
             .update(schema.testRun)
             .set({
-              liveUrl: buTaskResponse.data.live_url,
-              publicShareUrl: buTaskResponse.data.public_share_url,
+              liveUrl: taskData.live_url,
+              publicShareUrl: taskData.public_share_url,
             })
             .where(eq(schema.testRun.id, dbTestRun.id))
         }
@@ -295,12 +316,12 @@ async function _pollTaskUntilFinished({ testRunId }: { testRunId: number }) {
 
         return {
           ok: false,
-          data: buTaskResponse.data.output,
+          data: taskData.output,
         }
       }
 
       default:
-        throw new ExhaustiveSwitchCheck(buTaskResponse.data.status)
+        throw new ExhaustiveSwitchCheck(taskData.status)
     }
   }
 }

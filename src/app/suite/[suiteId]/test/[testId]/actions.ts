@@ -8,8 +8,9 @@ import { db } from '@/lib/db/db'
 import * as schema from '@/lib/db/schema'
 import { inngest } from '@/lib/inngest/client'
 
-export async function runTestAction(testId: number, _: FormData) {
+export async function runTestAction(testId: number, formData: FormData) {
   // NOTE: First we create a new suite run and all related test runs.
+  const headless = formData.get('headless') !== 'false'
 
   const { test, testRunId } = await db.transaction(async (tx) => {
     const test = await db.query.test.findFirst({
@@ -29,6 +30,7 @@ export async function runTestAction(testId: number, _: FormData) {
       .values({
         testId: test.id,
         status: 'pending',
+        headless: headless,
       })
       .returning()
 
